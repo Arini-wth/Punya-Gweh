@@ -1,38 +1,14 @@
-#include <Arduino.h>
-#include <WiFi.h>
-#include <WebServer.h>
-#include <Wire.h>
-#include <RTClib.h>
-#include <Preferences.h>
-#include <time.h>
-
-// ==========================================
-// KONFIGURASI WIFI DAN WEBSITE
-// ==========================================
-
-#define WIFI_SSID "ISI_NAMA_WIFI"
-#define WIFI_PASSWORD "ISI_SANDI_WIFI"
-#define WEB_PASSWORD "GANTI_SANDI_WEB"
-
-// true  = Relay aktif HIGH
-// false = Relay aktif LOW
-
-constexpr bool RELAY_AKTIF_HIGH = true;
-
-// ==========================================
-// HALAMAN WEBSITE SURYA
-// ==========================================
-
-const char PAGE[] PROGMEM = R"WEB(
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 
-<meta charset="utf-8">
+<head>
+
+<meta charset="UTF-8">
 
 <meta name="viewport"
-content="width=device-width, initial-scale=1">
+content="width=device-width, initial-scale=1.0">
 
-<title>Surya | Pembersih PLTS</title>
+<title>SURYA - Monitoring PLTS</title>
 
 <style>
 
@@ -41,235 +17,402 @@ content="width=device-width, initial-scale=1">
 }
 
 body{
+  margin:0;
+  background:#f1f5f6;
+  font-family:Arial,sans-serif;
+  color:#153b45;
+}
+
+nav{
+  background:white;
+  padding:20px;
+  border-bottom:1px solid #dae5e7;
+}
+
+.navbar{
+  max-width:1100px;
   margin:auto;
-  max-width:950px;
-  padding:18px;
-  background:#f3f6f6;
-  color:#123740;
-  font:16px system-ui,sans-serif;
-}
-
-header,.row{
   display:flex;
-  align-items:center;
   justify-content:space-between;
-  gap:10px;
+  align-items:center;
+  gap:12px;
 }
 
-header b{
-  font-size:25px;
+.logo{
+  font-size:26px;
+  font-weight:bold;
 }
 
 #net{
+  background:#e5eeed;
+  padding:10px 15px;
+  border-radius:30px;
   font-size:14px;
-  color:#09695f;
+  color:#11695c;
+}
+
+.container{
+  max-width:1100px;
+  margin:auto;
+  padding:22px;
 }
 
 h1{
-  font-size:clamp(23px,4vw,32px);
-  margin-bottom:4px;
+  margin-bottom:6px;
+  font-size:30px;
 }
 
 h2{
   font-size:20px;
-  margin:0 0 14px;
+  margin-top:0;
 }
 
-article,section{
+p{
+  line-height:1.6;
+}
+
+.subtitle{
+  color:#607780;
+  margin-top:0;
+}
+
+.card{
+  background:white;
+  border:1px solid #dce7e7;
+  padding:24px;
   border-radius:20px;
-  padding:22px;
-  margin-top:16px;
+  margin-bottom:20px;
 }
 
-article{
-  background:linear-gradient(
-    110deg,#0a313d,#105866
-  );
+.connection{
+  display:grid;
+  grid-template-columns:1fr 1fr auto;
+  gap:15px;
+  align-items:end;
+}
+
+label{
+  display:block;
+  font-size:14px;
+  color:#526c76;
+}
+
+input{
+  padding:13px;
+  margin-top:8px;
+  width:100%;
+  border:1px solid #ccdada;
+  border-radius:10px;
+  font-size:16px;
+  min-width:0;
+}
+
+button{
+  padding:14px 20px;
+  border:none;
+  border-radius:12px;
+  cursor:pointer;
+  font-weight:bold;
+  font-size:15px;
+  background:#08776b;
   color:white;
 }
 
-#state{
-  font-size:30px;
-  margin:8px 0;
+button:hover{
+  filter:brightness(1.08);
 }
 
-svg{
-  width:47%;
+button:disabled{
+  opacity:0.45;
+  cursor:not-allowed;
+}
+
+.hero{
+  background:linear-gradient(
+    120deg,#0b303d,#10616c
+  );
+  padding:32px;
+  border-radius:24px;
+  color:white;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:15px;
+  margin-bottom:20px;
+}
+
+.hero small{
+  letter-spacing:2px;
+  color:#abd4d5;
+}
+
+#state{
+  font-size:34px;
+  margin:15px 0;
+}
+
+#detail{
+  color:#d5e9e9;
+  margin-bottom:24px;
+}
+
+#start{
+  background:#ffcf61;
+  color:#153b45;
+}
+
+#stop{
+  background:#b73c3c;
+}
+
+.buttons{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+}
+
+.art{
+  width:48%;
 }
 
 #rain{
   display:none;
-  animation:water .6s linear infinite;
+  animation:spray .5s linear infinite;
 }
 
 .run #rain{
   display:block;
 }
 
-@keyframes water{
+@keyframes spray{
   to{
     stroke-dashoffset:-24;
   }
 }
 
-.grid,.fields{
+.grid{
   display:grid;
   grid-template-columns:1fr 1fr;
-  gap:14px;
+  gap:20px;
 }
 
-.grid{
-  grid-template-columns:1.1fr 1fr;
-}
-
-section{
-  background:white;
-  border:1px solid #dae7e5;
-  min-width:0;
-}
-
-label,small,#next,#clock{
-  font-size:14px;
-  color:#496771;
-}
-
-button,input{
-  border-radius:10px;
-  font:inherit;
-  padding:12px;
-}
-
-input{
-  width:100%;
-  min-width:0;
-  display:block;
-  margin-top:5px;
-  border:1px solid #b9cccd;
-  font-size:16px;
+.fields{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
 }
 
 input[type=checkbox]{
-  width:20px;
-  height:20px;
-  accent-color:teal;
-}
-
-button{
-  border:0;
-  background:#09695f;
-  color:white;
-  font-weight:600;
-  cursor:pointer;
-  margin-top:12px;
-}
-
-button:disabled{
-  opacity:.5;
-  cursor:default;
-}
-
-#start{
-  background:#ffcf62;
-  color:#14333b;
-}
-
-#stop{
-  background:#ae3939;
+  width:23px;
+  height:23px;
+  accent-color:#08776b;
 }
 
 #save{
   width:100%;
+  margin-top:22px;
+}
+
+#next{
+  font-size:14px;
+  color:#426c72;
 }
 
 #log{
   white-space:pre-wrap;
+  line-height:2;
   font-size:14px;
-  line-height:1.7;
+  overflow-wrap:anywhere;
 }
 
-#info{
-  color:#a13a21;
+#rtc{
+  font-weight:bold;
+  margin-bottom:20px;
 }
 
-@media(max-width:700px){
+#msg{
+  color:#a34a21;
+  font-size:14px;
+}
+
+footer{
+  text-align:center;
+  padding:24px;
+  color:#627c83;
+  font-size:13px;
+}
+
+@media(max-width:750px){
+
+  .connection{
+    grid-template-columns:1fr;
+  }
 
   .grid{
-    display:block;
+    grid-template-columns:1fr;
+    gap:0;
   }
 
-  article.row{
+  .hero{
     display:block;
+    padding:24px;
   }
 
-  svg{
+  .art{
     width:100%;
-    max-height:165px;
+    margin-top:18px;
   }
 
-  body{
-    padding:12px;
+  .container{
+    padding:15px;
   }
 
-  article,section{
-    padding:17px;
+  h1{
+    font-size:25px;
+  }
+
+  #state{
+    font-size:28px;
+  }
+
+  .card{
+    padding:18px;
   }
 
 }
 
 </style>
 
-<header>
+</head>
 
-  <b>☀️ Surya</b>
+<body>
 
-  <span id="net">
-    Menghubungkan…
-  </span>
+<!-- NAVBAR -->
 
-</header>
+<nav>
 
-<h1>Pembersih panel surya</h1>
+<div class="navbar">
 
-<div id="clock"></div>
+<div class="logo">
+  ☀️ Surya
+</div>
 
-<p id="info" role="status"></p>
+<div id="net">
+  Belum terhubung
+</div>
 
-<article class="row">
+</div>
+
+</nav>
+
+<main class="container">
+
+<h1>Pembersih Panel Surya</h1>
+
+<p class="subtitle">
+  Sistem monitoring dan kontrol pembersih PLTS
+</p>
+
+<!-- KONEKSI ESP32 -->
+
+<div class="card">
+
+<h2>Koneksi perangkat</h2>
+
+<div class="connection">
+
+<label>
+
+Alamat IP ESP32
+
+<input
+  type="text"
+  id="ip"
+  placeholder="192.168.1.105">
+
+</label>
+
+<label>
+
+Kunci API
+
+<input
+  type="password"
+  id="key"
+  placeholder="Masukkan kunci API">
+
+</label>
+
+<button id="connect">
+  Hubungkan
+</button>
+
+</div>
+
+<p id="msg"></p>
+
+</div>
+
+<!-- JAM RTC -->
+
+<div id="rtc">
+  Menunggu data RTC
+</div>
+
+<!-- STATUS POMPA -->
+
+<div class="hero" id="panel">
 
 <div>
 
-STATUS RELAY POMPA
+<small>STATUS POMPA</small>
 
-<h2 id="state">Memuat…</h2>
+<h2 id="state">
+  Belum terhubung
+</h2>
 
-<div id="detail"></div>
+<p id="detail">
+  Hubungkan ESP32 terlebih dahulu
+</p>
+
+<div class="buttons">
 
 <button id="start" disabled>
   ▶ Mulai cuci
 </button>
 
-<button id="stop">
+<button id="stop" disabled>
   ■ Hentikan
 </button>
 
 </div>
 
-<!-- ILUSTRASI PANEL SURYA -->
+</div>
 
-<svg viewBox="0 0 380 200"
-aria-label="Panel surya">
+<!-- ILUSTRASI PLTS -->
+
+<svg class="art"
+viewBox="0 0 400 230">
 
 <defs>
 
-<pattern id="cell"
-width="40"
-height="30"
-patternUnits="userSpaceOnUse">
+<pattern
+  id="cell"
+  width="40"
+  height="30"
+  patternUnits="userSpaceOnUse">
 
-<rect width="40"
-height="30"
-fill="#255b94"
-stroke="#aacfea"/>
+<rect
+  width="40"
+  height="30"
+  fill="#245a92"
+  stroke="#b9def9"
+  stroke-width="1.2"/>
+
+<path
+  d="M10 0V30M30 0V30"
+  stroke="#b9def9"
+  opacity=".3"/>
 
 </pattern>
 
@@ -277,110 +420,141 @@ stroke="#aacfea"/>
 
 <!-- MATAHARI -->
 
-<circle cx="300"
-cy="51"
-r="49"
-fill="#ffcd61"
-opacity=".18"/>
+<circle
+  cx="300"
+  cy="55"
+  r="54"
+  fill="#ffca58"
+  opacity=".15"/>
 
-<circle cx="300"
-cy="51"
-r="35"
-fill="#ffcd61"/>
+<circle
+  cx="300"
+  cy="55"
+  r="36"
+  fill="#ffce65"/>
 
-<!-- PENYANGGA PANEL -->
+<!-- BUKIT -->
 
-<path d="M84 139V183H60
-M261 139V183H237"
-stroke="#99bbcb"
-stroke-width="9"
-fill="none"/>
+<path
+  d="M0 170Q100 80 210 150
+     T400 130V230H0Z"
+  fill="#247c7a"
+  opacity=".6"/>
+
+<!-- PENYANGGA -->
+
+<path
+  d="M100 150V200H75
+     M285 150V200H260"
+  stroke="#9bbec7"
+  stroke-width="10"
+  fill="none"/>
 
 <!-- PANEL SURYA -->
 
 <rect
-transform="translate(87 66) skewX(-26)"
-width="280"
-height="90"
-fill="url(#cell)"
-stroke="#e0f2ff"
-stroke-width="5"/>
+  transform="translate(95 80) skewX(-26)"
+  width="280"
+  height="90"
+  fill="url(#cell)"
+  stroke="#d9ecf8"
+  stroke-width="5"/>
 
-<!-- PIPA AIR -->
+<!-- PIPA -->
 
-<path d="M32 174V66Q32 48 50 48H350"
-stroke="#b3d3da"
-stroke-width="7"
-fill="none"/>
+<path
+  d="M35 195V80Q35 60 55 60H365"
+  stroke="#b2d1d7"
+  stroke-width="7"
+  fill="none"/>
 
 <!-- NOZZLE -->
 
-<path d="M112 48v12
-M202 48v12
-M292 48v12"
-stroke="#ffd16a"
-stroke-width="13"/>
+<path
+  d="M125 60v12
+     M215 60v12
+     M305 60v12"
+  stroke="#ffd166"
+  stroke-width="13"/>
 
-<!-- ANIMASI AIR -->
+<!-- SEMPROTAN AIR -->
 
-<path id="rain"
-d="M112 64l-45 80m45-80v80m0-80 23 80
-M202 64l-45 80m45-80v80m0-80 23 80
-M292 64l-45 80m45-80v80m0-80 23 80"
-stroke="#83f5ff"
-stroke-width="4"
-stroke-dasharray="6 6"/>
+<path
+  id="rain"
+  d="M125 76l-45 80
+     m45-80v80
+     m0-80 23 80
+     M215 76l-45 80
+     m45-80v80
+     m0-80 23 80
+     M305 76l-45 80
+     m45-80v80
+     m0-80 23 80"
+  stroke="#84efff"
+  stroke-width="4"
+  stroke-dasharray="6 6"
+  stroke-linecap="round"/>
 
 </svg>
 
-</article>
+</div>
+
+<!-- PENGATURAN -->
 
 <div class="grid">
 
-<section>
+<div class="card">
 
-<h2>Jadwal bulanan</h2>
+<h2>Jadwal pencucian</h2>
 
 <form id="form">
 
 <div class="fields">
 
 <label>
+
 Tanggal (1–28)
 
-<input id="day"
-type="number"
-min="1"
-max="28"
-required>
+<input
+  type="number"
+  id="day"
+  min="1"
+  max="28"
+  required>
 
 </label>
 
 <label>
+
 Waktu WIB
 
-<input id="at"
-type="time"
-required>
+<input
+  type="time"
+  id="at"
+  required>
 
 </label>
 
 <label>
+
 Durasi (detik)
 
-<input id="dur"
-type="number"
-min="1"
-max="86400"
-required>
+<input
+  type="number"
+  id="dur"
+  min="1"
+  max="86400"
+  required>
 
 </label>
 
 <label>
-Cuci otomatis
 
-<input id="auto"
-type="checkbox">
+Mode otomatis
+
+<input
+  type="checkbox"
+  id="auto">
 
 </label>
 
@@ -394,160 +568,188 @@ type="checkbox">
 
 <p id="next"></p>
 
-</section>
+</div>
 
-<section>
+<!-- RIWAYAT -->
+
+<div class="card">
 
 <h2>Riwayat aktivitas</h2>
 
-<small>
-Enam aktivitas terakhir sejak ESP32 menyala
-</small>
+<p class="subtitle">
+  Enam aktivitas terakhir
+</p>
 
-<p id="log"></p>
-
-</section>
+<div id="log">
+  Belum ada data
+</div>
 
 </div>
 
+</div>
+
+<!-- SINKRONISASI -->
+
+<div class="card">
+
+<h2>Pengaturan waktu</h2>
+
+<p class="subtitle">
+  Sinkronisasi waktu RTC DS3231 dengan
+  waktu perangkat dalam zona WIB.
+</p>
+
 <button id="sync" disabled>
-  Samakan jam RTC dengan HP
+  Sinkronkan RTC
 </button>
 
-<p>
+</div>
 
-<small>
-ESP32 • DS3231 • Status mengikuti perintah relay
-</small>
+<footer>
 
-</p>
+SURYA • Sistem Pembersih PLTS Otomatis
+
+<br><br>
+
+ESP32 | RTC DS3231 | Relay | Pompa DC
+
+</footer>
+
+</main>
 
 <script>
 
 // ==========================================
-// JAVASCRIPT WEBSITE
+// VARIABEL WEBSITE
 // ==========================================
 
-const el=id=>document.getElementById(id);
+const $=id=>document.getElementById(id);
 
 const pad=n=>String(n).padStart(2,'0');
 
-let dirty=false;
+let url='';
+
+let key='';
+
+let timer;
+
 let busy=false;
+
+let dirty=false;
+
 let data=null;
-let notice='';
-let until=0;
 
 // ==========================================
 // MENAMPILKAN DATA ESP32
 // ==========================================
 
-function show(s){
+function tampil(s){
 
   data=s;
 
-  el('net').textContent='● ESP32 terhubung';
+  $('net').textContent='● Terhubung';
 
-  el('clock').textContent=s.rtc
-    ?s.rtc.replace('T',' ')+' WIB'
+  $('rtc').textContent=s.rtc
+    ?s.rtc+' WIB'
     :'RTC belum siap';
 
-  document.body.classList.toggle(
-    'run',!!s.on
-  );
-
-  el('state').textContent=s.on
+  $('state').textContent=s.on
     ?'Pompa aktif'
     :'Pompa mati';
 
-  el('detail').textContent=s.on
+  $('detail').textContent=s.on
     ?s.mode+' · Sisa '+s.sisa+' detik'
     :'Durasi tersimpan '+s.detik+' detik';
 
-  el('start').disabled=
-    !!s.on||!s.rtc||!s.mem;
+  // Mengaktifkan animasi air
 
-  el('save').disabled=
+  $('panel').classList.toggle(
+    'run',
+    !!s.on
+  );
+
+  $('start').disabled=
+    !!s.on||!s.mem||!s.rtc;
+
+  $('save').disabled=
     !!s.on||!s.mem;
 
-  el('sync').disabled=!!s.on;
+  $('sync').disabled=!!s.on;
 
-  if(
-    !dirty &&
-    !el('form').contains(document.activeElement)
-  ){
+  $('stop').disabled=false;
 
-    el('day').value=s.hari;
+  // Menampilkan jadwal tersimpan
 
-    el('at').value=
+  if(!dirty){
+
+    $('day').value=s.hari;
+
+    $('at').value=
       pad(s.jam)+':'+pad(s.menit);
 
-    el('dur').value=s.detik;
+    $('dur').value=s.detik;
 
-    el('auto').checked=!!s.otomatis;
+    $('auto').checked=!!s.otomatis;
 
   }
 
-  let next='Otomatis nonaktif';
+  // Menghitung jadwal berikutnya
+
+  let next=s.otomatis
+    ?'Jadwal tertunda'
+    :'Otomatis nonaktif';
 
   if(s.otomatis&&s.rtc&&s.mem){
 
-    const t=new Date(s.rtc+'Z');
+    const t=new Date(
+      s.rtc.replace(' ','T')+'Z'
+    );
 
     const y=t.getUTCFullYear();
 
     const m=t.getUTCMonth();
 
     const n=new Date(
+
       Date.UTC(
-        y,m,s.hari,s.jam,s.menit
+        y,
+        m,
+        s.hari,
+        s.jam,
+        s.menit
       )
+
     );
 
     if(n<t||s.bulan===y*100+m+1){
+
       n.setUTCMonth(m+1);
+
     }
 
-    next='Berikutnya · '+
+    next='Berikutnya '+
       n.toISOString()
       .slice(0,16)
       .replace('T',' ')+' WIB';
 
-  }else if(s.otomatis){
-
-    next='Jadwal tertunda';
-
   }
 
-  el('next').textContent=next;
+  $('next').textContent=s.mem
+    ?next
+    :'Memori ESP32 bermasalah';
 
-  el('log').textContent=s.log.map(
-    x=>x.replace('T',' ')
-    .replace('|','\n')
-  ).join('\n\n');
-
-  el('info').textContent=
-    Date.now()<until
-    ?notice
-    :!s.mem
-    ?'Periksa memori ESP32'
-    :!s.rtc
-    ?'Periksa DS3231 dan samakan jam RTC dengan HP.'
-    :'';
+  $('log').textContent=
+    s.log.join('\n');
 
 }
 
 // ==========================================
-// KOMUNIKASI WEBSITE DENGAN ESP32
+// KOMUNIKASI DENGAN ESP32
 // ==========================================
 
-async function update(a){
+async function kirim(a){
 
-  if(busy){
-
-    if(a){
-      setTimeout(()=>update(a),100);
-    }
+  if(!url||busy){
 
     return;
 
@@ -555,141 +757,299 @@ async function update(a){
 
   busy=true;
 
+  $('connect').disabled=true;
+
   const c=new AbortController();
 
-  const timer=setTimeout(
-    ()=>c.abort(),4000
+  const timeout=setTimeout(
+    ()=>c.abort(),
+    4000
   );
 
   try{
 
-    const r=await fetch('/api',{
+    const r=await fetch(url,{
 
       method:a?'POST':'GET',
 
       headers:{
-        'X-Surya':'1'
+
+        'X-Surya':key
+
       },
 
       body:a
         ?new URLSearchParams(a)
         :undefined,
 
-      cache:'no-store',
+      signal:c.signal,
 
-      signal:c.signal
+      redirect:'error',
+
+      cache:'no-store'
 
     });
 
     if(r.status===409){
 
-      notice=await r.text();
-
-      until=Date.now()+5000;
-
-      el('info').textContent=notice;
+      $('msg').textContent=
+        await r.text();
 
       return;
 
     }
 
+    if(r.status===401){
+
+      clearInterval(timer);
+
+      throw Error('Kunci API salah');
+
+    }
+
     if(!r.ok){
+
       throw Error();
+
     }
 
     const s=await r.json();
 
-    if(a){
+    if(a?.aksi==='simpan'){
 
-      notice=a.aksi==='simpan'
-        ?'Pengaturan tersimpan'
-        :'Perintah diterima';
-
-      until=Date.now()+2500;
-
-      if(a.aksi==='simpan'){
-        dirty=false;
-      }
+      dirty=false;
 
     }
 
-    show(s);
+    if(a||!data){
+
+      $('msg').textContent=a
+        ?'Perintah diterima'
+        :'';
+
+    }
+
+    tampil(s);
 
   }catch(e){
 
     data=null;
 
-    document.body.classList.remove('run');
+    $('net').textContent=
+      'Tidak terhubung';
 
-    el('net').textContent=
-      'Koneksi terputus';
-
-    el('state').textContent=
+    $('state').textContent=
       'Status tidak diketahui';
 
-    el('info').textContent=
-      'Periksa Wi-Fi dan pompa secara langsung.';
+    $('panel').classList.remove('run');
 
-    for(let id of [
-      'clock','next','detail'
+    $('msg').textContent=
+
+      e.message==='Kunci API salah'
+
+      ?e.message
+
+      :'Periksa IP, Wi-Fi dan izin jaringan. Cek pompa langsung.';
+
+    for(const i of [
+      'rtc',
+      'detail',
+      'next'
     ]){
-      el(id).textContent='';
+
+      $(i).textContent='';
+
     }
 
-    for(let id of [
-      'start','save','sync'
+    for(const i of [
+      'start',
+      'save',
+      'sync'
     ]){
-      el(id).disabled=true;
+
+      $(i).disabled=true;
+
     }
 
   }finally{
 
-    clearTimeout(timer);
+    clearTimeout(timeout);
 
     busy=false;
+
+    $('connect').disabled=false;
 
   }
 
 }
 
 // ==========================================
-// TOMBOL SIMPAN JADWAL
+// TOMBOL HUBUNGKAN ESP32
 // ==========================================
 
-el('form').oninput=()=>{
-  dirty=true;
+$('connect').onclick=()=>{
+
+  const ip=$('ip').value.trim();
+
+  const p=ip.split('.');
+
+  // Validasi alamat IP lokal
+
+  if(
+
+    p.length!==4 ||
+
+    p.some(
+      x=>!/^(0|[1-9]\d{0,2})$/.test(x)
+      ||+x>255
+    ) ||
+
+    !(
+
+      p[0]==='10' ||
+
+      (
+        p[0]==='192' &&
+        p[1]==='168'
+      ) ||
+
+      (
+        p[0]==='172' &&
+        +p[1]>=16 &&
+        +p[1]<=31
+      )
+
+    )
+
+  ){
+
+    return alert(
+      'Masukkan IP lokal tanpa http://'
+    );
+
+  }
+
+  if($('key').value.length<12){
+
+    return alert(
+      'Periksa kunci API'
+    );
+
+  }
+
+  clearInterval(timer);
+
+  url='http://'+ip+'/api';
+
+  key=$('key').value;
+
+  data=null;
+
+  dirty=false;
+
+  $('stop').disabled=true;
+
+  $('log').textContent='';
+
+  $('net').textContent=
+    'Menghubungkan…';
+
+  // Mengambil data pertama
+
+  kirim();
+
+  // Update setiap satu detik
+  // Hanya setelah tombol Hubungkan ditekan
+
+  timer=setInterval(
+    ()=>kirim(),
+    1000
+  );
+
 };
 
-el('form').onsubmit=e=>{
+// ==========================================
+// FUNGSI PENGIRIMAN PERINTAH
+// ==========================================
+
+function aksi(a){
+
+  if(busy){
+
+    if(a.aksi==='stop'){
+
+      const tujuan=url;
+
+      setTimeout(()=>{
+
+        if(tujuan===url){
+
+          aksi(a);
+
+        }
+
+      },100);
+
+    }else{
+
+      $('msg').textContent=
+        'Sedang membaca data. Tekan lagi.';
+
+    }
+
+    return;
+
+  }
+
+  kirim(a);
+
+}
+
+// ==========================================
+// PENGATURAN JADWAL
+// ==========================================
+
+$('form').oninput=()=>{
+
+  dirty=true;
+
+};
+
+$('form').onsubmit=e=>{
 
   e.preventDefault();
 
   const [jam,menit]=
-    el('at').value.split(':');
+    $('at').value.split(':');
 
   const otomatis=
-    +el('auto').checked;
+    +$('auto').checked;
 
   if(
+
     otomatis &&
+
     !confirm(
-      'Aktifkan jadwal? Pompa bisa langsung menyala jika waktunya cocok.'
+      'Jika jadwal cocok, pompa bisa langsung menyala. Simpan?'
     )
+
   ){
+
     return;
+
   }
 
-  update({
+  aksi({
 
     aksi:'simpan',
 
-    hari:el('day').value,
+    hari:$('day').value,
 
     jam,
 
     menit,
 
-    detik:el('dur').value,
+    detik:$('dur').value,
 
     otomatis
 
@@ -701,18 +1061,24 @@ el('form').onsubmit=e=>{
 // TOMBOL POMPA ON
 // ==========================================
 
-el('start').onclick=()=>{
+$('start').onclick=()=>{
 
   if(
+
     data &&
+
     confirm(
-      'Mulai cuci selama '+
-      data.detik+' detik?'
+      'Mulai selama '+
+      data.detik+
+      ' detik?'
     )
+
   ){
 
-    update({
+    aksi({
+
       aksi:'start'
+
     });
 
   }
@@ -723,31 +1089,37 @@ el('start').onclick=()=>{
 // TOMBOL POMPA OFF
 // ==========================================
 
-el('stop').onclick=()=>{
+$('stop').onclick=()=>{
 
-  update({
+  aksi({
+
     aksi:'stop'
+
   });
 
 };
 
 // ==========================================
-// SINKRONISASI RTC
+// TOMBOL SINKRONISASI RTC
 // ==========================================
 
-el('sync').onclick=()=>{
+$('sync').onclick=()=>{
 
   if(
+
     confirm(
-      'Samakan RTC ke WIB? Jadwal yang cocok bisa langsung berjalan.'
+      'Setel RTC ke WIB? Jadwal yang cocok bisa langsung berjalan.'
     )
+
   ){
 
-    update({
+    aksi({
 
       aksi:'jam',
 
-      epoch:Math.floor(Date.now()/1000)
+      epoch:Math.floor(
+        Date.now()/1000
+      )
 
     });
 
@@ -755,1062 +1127,8 @@ el('sync').onclick=()=>{
 
 };
 
-// UPDATE DATA SETIAP 1 DETIK
-
-update();
-
-setInterval(()=>update(),1000);
-
 </script>
 
+</body>
+
 </html>
-
-)WEB";
-
-// ==========================================
-// KONFIGURASI PIN RELAY
-// ==========================================
-
-constexpr int PIN = 23;
-
-constexpr int AKTIF =
-  RELAY_AKTIF_HIGH ? HIGH : LOW;
-
-constexpr int MATI =
-  RELAY_AKTIF_HIGH ? LOW : HIGH;
-
-// ==========================================
-// OBJEK
-// ==========================================
-
-WebServer web(80);
-
-RTC_DS3231 rtc;
-
-Preferences nvs;
-
-// ==========================================
-// PENGATURAN DEFAULT
-// ==========================================
-
-struct Jadwal {
-
-  uint32_t detik = 30;
-
-  uint8_t hari = 25;
-
-  uint8_t jam = 15;
-
-  uint8_t menit = 29;
-
-  uint8_t otomatis = 0;
-
-} cfg;
-
-// ==========================================
-// VARIABEL GLOBAL
-// ==========================================
-
-bool memori = false;
-
-bool ada = false;
-
-bool valid = false;
-
-bool berjalan = false;
-
-bool layanan = false;
-
-uint32_t terakhir = 0;
-
-uint32_t mulai = 0;
-
-uint32_t cek = 0;
-
-uint32_t coba = 0;
-
-DateTime kini;
-
-String catatan[6];
-
-String sumber;
-
-SemaphoreHandle_t kunci;
-
-// ==========================================
-// FORMAT WAKTU RTC
-// ==========================================
-
-String waktu(DateTime t){
-
-  char buf[24];
-
-  snprintf(
-
-    buf,
-
-    sizeof(buf),
-
-    "%04d-%02d-%02dT%02d:%02d:%02d",
-
-    t.year(),
-
-    t.month(),
-
-    t.day(),
-
-    t.hour(),
-
-    t.minute(),
-
-    t.second()
-
-  );
-
-  return String(buf);
-
-}
-
-// ==========================================
-// RIWAYAT AKTIVITAS
-// ==========================================
-
-void catat(String s){
-
-  for(int i=5;i>0;i--){
-
-    catatan[i]=catatan[i-1];
-
-  }
-
-  catatan[0]=
-    (valid?waktu(kini):String("-"))
-    +"|"+s;
-
-  Serial.println(catatan[0]);
-
-}
-
-// ==========================================
-// MEMATIKAN POMPA
-// ==========================================
-
-void matikan(String alasan){
-
-  digitalWrite(PIN,MATI);
-
-  if(berjalan){
-
-    berjalan=false;
-
-    catat(
-      "Pompa berhenti · "+alasan
-    );
-
-  }
-
-}
-
-// ==========================================
-// MENYALAKAN POMPA
-// ==========================================
-
-bool nyalakan(bool otomatis){
-
-  if(
-    berjalan ||
-    !valid ||
-    !memori
-  ){
-
-    return false;
-
-  }
-
-  uint32_t bulan=
-    kini.year()*100UL+
-    kini.month();
-
-  // Mencegah pencucian otomatis
-  // berulang pada bulan yang sama.
-
-  if(
-    cfg.otomatis &&
-    kini.day()==cfg.hari &&
-    terakhir!=bulan
-  ){
-
-    if(
-      nvs.putUInt("bulan",bulan)!=4
-    ){
-
-      memori=false;
-
-      catat(
-        "Gagal menyimpan riwayat"
-      );
-
-      return false;
-
-    }
-
-    terakhir=bulan;
-
-  }
-
-  sumber=otomatis
-    ?"Otomatis"
-    :"Manual";
-
-  mulai=millis();
-
-  digitalWrite(PIN,AKTIF);
-
-  berjalan=true;
-
-  catat(
-    "Pompa menyala · "+sumber
-  );
-
-  return true;
-
-}
-
-// ==========================================
-// MEMBACA RTC DS3231
-// ==========================================
-
-void bacaJam(){
-
-  Wire.beginTransmission(0x68);
-
-  bool hadir=
-    Wire.endTransmission()==0;
-
-  if(!hadir){
-
-    ada=false;
-
-  }else if(!ada){
-
-    ada=rtc.begin();
-
-  }
-
-  valid=ada && !rtc.lostPower();
-
-  if(valid){
-
-    kini=rtc.now();
-
-    valid=
-      kini.isValid() &&
-      kini.year()>=2024;
-
-  }
-
-}
-
-// ==========================================
-// KONTROL OTOMATIS POMPA
-// ==========================================
-
-// Timer dibuat pada task terpisah.
-// Timer tetap berjalan ketika web sibuk.
-
-void kontrol(void*){
-
-  for(;;){
-
-    xSemaphoreTake(
-      kunci,portMAX_DELAY
-    );
-
-    // MENGHENTIKAN POMPA
-    // JIKA DURASI SUDAH SELESAI
-
-    if(
-      berjalan &&
-      uint32_t(millis()-mulai)>=
-      cfg.detik*1000UL
-    ){
-
-      matikan("Durasi selesai");
-
-    }
-
-    // CEK RTC SETIAP 500 MILIDETIK
-
-    if(
-      uint32_t(millis()-cek)>=500
-    ){
-
-      cek=millis();
-
-      bacaJam();
-
-      if(!valid){
-
-        matikan("RTC bermasalah");
-
-      }
-
-      // JADWAL PENCUCIAN OTOMATIS
-
-      if(
-
-        valid &&
-
-        cfg.otomatis &&
-
-        kini.day()==cfg.hari &&
-
-        kini.hour()==cfg.jam &&
-
-        kini.minute()==cfg.menit &&
-
-        terakhir!=
-        kini.year()*100UL+
-        kini.month()
-
-      ){
-
-        nyalakan(true);
-
-      }
-
-    }
-
-    xSemaphoreGive(kunci);
-
-    vTaskDelay(
-      pdMS_TO_TICKS(20)
-    );
-
-  }
-
-}
-
-// ==========================================
-// LOGIN WEBSITE
-// ==========================================
-
-bool akses(){
-
-  if(
-    web.authenticate(
-      "admin",
-      WEB_PASSWORD
-    )
-  ){
-
-    return true;
-
-  }
-
-  web.requestAuthentication();
-
-  return false;
-
-}
-
-// ==========================================
-// VALIDASI INPUT WEBSITE
-// ==========================================
-
-bool angka(
-
-  const char* key,
-
-  long bawah,
-
-  long atas,
-
-  long &hasil
-
-){
-
-  String s=web.arg(key);
-
-  if(
-    !s.length() ||
-    s.length()>10
-  ){
-
-    return false;
-
-  }
-
-  for(size_t i=0;i<s.length();i++){
-
-    if(!isDigit(s[i])){
-
-      return false;
-
-    }
-
-  }
-
-  long long n=atoll(s.c_str());
-
-  if(
-    n<bawah ||
-    n>atas
-  ){
-
-    return false;
-
-  }
-
-  hasil=(long)n;
-
-  return true;
-
-}
-
-// ==========================================
-// MENERIMA PERINTAH DARI WEBSITE
-// ==========================================
-
-String perintah(){
-
-  String a=web.arg("aksi");
-
-  // PERINTAH POMPA OFF
-
-  if(a=="stop"){
-
-    matikan(
-      "Dihentikan pengguna"
-    );
-
-    return "";
-
-  }
-
-  if(berjalan){
-
-    return
-      "Hentikan pompa terlebih dahulu.";
-
-  }
-
-  // SINKRONISASI WAKTU RTC DENGAN HP
-
-  if(a=="jam"){
-
-    long epoch;
-
-    if(
-
-      !ada ||
-
-      !angka(
-        "epoch",
-        1704067200L,
-        2147483647L,
-        epoch
-      )
-
-    ){
-
-      return
-        "Periksa RTC dan jam HP.";
-
-    }
-
-    // WIB = UTC + 7 JAM
-    // 7 x 3600 = 25200 detik
-
-    rtc.adjust(
-
-      DateTime(
-        uint32_t(epoch)+25200UL
-      )
-
-    );
-
-    bacaJam();
-
-    if(!valid){
-
-      return
-        "Jam RTC gagal diatur.";
-
-    }
-
-    catat(
-      "Jam disamakan dengan HP"
-    );
-
-    return "";
-
-  }
-
-  // CEK MEMORI ESP32
-
-  if(!memori){
-
-    return
-      "Memori belum siap.";
-
-  }
-
-  // PERINTAH POMPA ON
-
-  if(a=="start"){
-
-    return nyalakan(false)
-
-      ?""
-
-      :"Periksa RTC dan memori.";
-
-  }
-
-  // MENYIMPAN PENGATURAN JADWAL
-
-  if(a=="simpan"){
-
-    long d,h,m,s,b;
-
-    if(
-
-      !angka(
-        "hari",1,28,d
-      ) ||
-
-      !angka(
-        "jam",0,23,h
-      ) ||
-
-      !angka(
-        "menit",0,59,m
-      ) ||
-
-      !angka(
-        "detik",1,86400,s
-      ) ||
-
-      !angka(
-        "otomatis",0,1,b
-      )
-
-    ){
-
-      return
-        "Pengaturan tidak valid.";
-
-    }
-
-    Jadwal baru;
-
-    baru.hari=d;
-
-    baru.jam=h;
-
-    baru.menit=m;
-
-    baru.detik=s;
-
-    baru.otomatis=b;
-
-    if(
-
-      nvs.putBytes(
-
-        "cfg",
-
-        &baru,
-
-        sizeof(baru)
-
-      )!=sizeof(baru)
-
-    ){
-
-      return
-        "Penyimpanan gagal.";
-
-    }
-
-    cfg=baru;
-
-    catat(
-      "Pengaturan tersimpan"
-    );
-
-    return "";
-
-  }
-
-  return
-    "Perintah tidak dikenal.";
-
-}
-
-// ==========================================
-// API KOMUNIKASI WEBSITE DAN ESP32
-// ==========================================
-
-void api(){
-
-  if(!akses()){
-
-    return;
-
-  }
-
-  bool tulis=
-    web.method()==HTTP_POST;
-
-  if(
-
-    tulis &&
-
-    web.header("X-Surya")!="1"
-
-  ){
-
-    web.send(
-
-      403,
-
-      "text/plain",
-
-      "Akses ditolak"
-
-    );
-
-    return;
-
-  }
-
-  xSemaphoreTake(
-
-    kunci,
-
-    portMAX_DELAY
-
-  );
-
-  String err=
-
-    tulis
-
-    ?perintah()
-
-    :String("");
-
-  // MENGHITUNG SISA DURASI POMPA
-
-  uint32_t lewat=
-
-    millis()-mulai;
-
-  uint32_t sisa=
-
-    berjalan &&
-
-    lewat<cfg.detik*1000UL
-
-    ?cfg.detik-lewat/1000
-
-    :0;
-
-  // DATA JSON UNTUK WEBSITE
-
-  String j=
-
-    "{\"rtc\":\""+
-
-    (valid?waktu(kini):String(""))+
-
-    "\",\"on\":"+String(berjalan)+
-
-    ",\"mode\":\""+sumber+
-
-    "\",\"mem\":"+String(memori)+
-
-    ",\"sisa\":"+String(sisa)+
-
-    ",\"hari\":"+String(cfg.hari)+
-
-    ",\"jam\":"+String(cfg.jam)+
-
-    ",\"menit\":"+String(cfg.menit)+
-
-    ",\"detik\":"+String(cfg.detik)+
-
-    ",\"otomatis\":"+String(cfg.otomatis)+
-
-    ",\"bulan\":"+String(terakhir)+
-
-    ",\"log\":[";
-
-  // KIRIM RIWAYAT AKTIVITAS
-
-  for(
-
-    int i=0;
-
-    i<6 && catatan[i].length();
-
-    i++
-
-  ){
-
-    if(i){
-
-      j+=",";
-
-    }
-
-    j+="\""+catatan[i]+"\"";
-
-  }
-
-  j+="]}";
-
-  xSemaphoreGive(kunci);
-
-  web.sendHeader(
-
-    "Cache-Control",
-
-    "no-store"
-
-  );
-
-  if(err.length()){
-
-    web.send(
-
-      409,
-
-      "text/plain",
-
-      err
-
-    );
-
-  }else{
-
-    web.send(
-
-      200,
-
-      "application/json",
-
-      j
-
-    );
-
-  }
-
-}
-
-// ==========================================
-// SETUP ESP32
-// ==========================================
-
-void setup(){
-
-  // RELAY DALAM KONDISI MATI
-
-  digitalWrite(PIN,MATI);
-
-  pinMode(PIN,OUTPUT);
-
-  digitalWrite(PIN,MATI);
-
-  Serial.begin(115200);
-
-  // INISIALISASI RTC
-
-  Wire.begin(21,22);
-
-  Wire.setTimeOut(40);
-
-  bacaJam();
-
-  // MEMBUKA MEMORI INTERNAL ESP32
-
-  memori=nvs.begin(
-
-    "suryaweb",
-
-    false
-
-  );
-
-  // MEMBACA JADWAL TERSIMPAN
-
-  if(
-
-    memori &&
-
-    nvs.isKey("cfg")
-
-  ){
-
-    memori=
-
-      nvs.getBytes(
-
-        "cfg",
-
-        &cfg,
-
-        sizeof(cfg)
-
-      )==sizeof(cfg) &&
-
-      cfg.hari>=1 &&
-
-      cfg.hari<=28 &&
-
-      cfg.jam<24 &&
-
-      cfg.menit<60 &&
-
-      cfg.detik>=1 &&
-
-      cfg.detik<=86400 &&
-
-      cfg.otomatis<=1;
-
-    if(!memori){
-
-      cfg=Jadwal();
-
-    }
-
-  }
-
-  if(memori){
-
-    terakhir=nvs.getUInt(
-
-      "bulan",
-
-      0
-
-    );
-
-  }
-
-  catat("ESP32 dinyalakan");
-
-  // MEMBUAT TASK KONTROL POMPA
-
-  kunci=xSemaphoreCreateMutex();
-
-  if(
-
-    !kunci ||
-
-    xTaskCreate(
-
-      kontrol,
-
-      "pompa",
-
-      6144,
-
-      nullptr,
-
-      3,
-
-      nullptr
-
-    )!=pdPASS
-
-  ){
-
-    Serial.println(
-
-      "Kontrol gagal dimulai"
-
-    );
-
-    for(;;){
-
-      delay(1000);
-
-    }
-
-  }
-
-  // VALIDASI PASSWORD WEBSITE
-
-  if(
-
-    String(WEB_PASSWORD)==
-    "GANTI_SANDI_WEB" ||
-
-    strlen(WEB_PASSWORD)<8
-
-  ){
-
-    Serial.println(
-
-      "Ubah sandi web minimal 8 karakter."
-
-    );
-
-    return;
-
-  }
-
-  // KONFIGURASI WEB SERVER
-
-  const char* headers[]={
-
-    "X-Surya"
-
-  };
-
-  web.collectHeaders(headers,1);
-
-  // HALAMAN UTAMA WEBSITE
-
-  web.on("/",HTTP_GET,[](){
-
-    if(!akses()){
-
-      return;
-
-    }
-
-    web.sendHeader(
-
-      "X-Frame-Options",
-
-      "DENY"
-
-    );
-
-    web.sendHeader(
-
-      "Cache-Control",
-
-      "no-store"
-
-    );
-
-    web.send_P(
-
-      200,
-
-      "text/html; charset=utf-8",
-
-      PAGE
-
-    );
-
-  });
-
-  // API MONITORING
-
-  web.on(
-
-    "/api",
-
-    HTTP_GET,
-
-    api
-
-  );
-
-  // API KONTROL
-
-  web.on(
-
-    "/api",
-
-    HTTP_POST,
-
-    api
-
-  );
-
-  // MENGHUBUNGKAN ESP32 KE WIFI
-
-  WiFi.mode(WIFI_STA);
-
-  WiFi.begin(
-
-    WIFI_SSID,
-
-    WIFI_PASSWORD
-
-  );
-
-  layanan=true;
-
-}
-
-// ==========================================
-// PROGRAM UTAMA
-// ==========================================
-
-void loop(){
-
-  static bool siap=false;
-
-  if(
-
-    layanan &&
-
-    WiFi.status()==WL_CONNECTED
-
-  ){
-
-    if(!siap){
-
-      web.begin();
-
-      Serial.print("Buka http://");
-
-      Serial.println(
-
-        WiFi.localIP()
-
-      );
-
-      siap=true;
-
-    }
-
-    web.handleClient();
-
-  }else if(layanan){
-
-    if(siap){
-
-      web.stop();
-
-      siap=false;
-
-    }
-
-    // RECONNECT WIFI SETIAP 20 DETIK
-
-    if(
-
-      uint32_t(millis()-coba)>20000
-
-    ){
-
-      coba=millis();
-
-      WiFi.reconnect();
-
-    }
-
-  }
-
-  delay(3);
-
-}
